@@ -1,0 +1,46 @@
+{
+  "name": "@chainsafe/webzjs-keys",
+  "version": "0.1.0",
+  "description": "Zcash key management library with CDN support",
+  "main": "dist/index.cjs",
+  "module": "dist/index.esm.js",
+  "types": "types/index.d.ts",
+  "exports": {
+    ".": {
+      "require": "./dist/index.cjs",
+      "import": "./dist/index.esm.js",
+      "types": "./types/index.d.ts"
+    },
+    "./cdn": {
+      "import": "./dist/cdn.esm.js",
+      "script": "./dist/webzjs-keys.iife.js"
+    }
+  },
+  "files": [
+    "dist",
+    "types"
+  ],
+  "scripts": {
+    "build": "rollup -c ../../rollup.config.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "zcash",
+    "keys",
+    "cryptography",
+    "webassembly",
+    "sapling",
+    "orchard"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChainSafe/WebZjs.git",
+    "directory": "packages/webzjs-keys"
+  },
+  "dependencies": {},
+  "peerDependencies": {},
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "webzjs-cdn-builds",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CDN build system for ChainSafe WebZjs - adds CJS and IIFE outputs",
+  "workspaces": [
+    "packages/*"
+  ],
+  "packageManager": "yarn@4.0.0",
+  "scripts": {
+    "build": "rollup -c",
+    "build:cdn": "rollup -c --environment BUILD:cdn",
+    "build:all": "rollup -c --environment BUILD:all",
+    "serve:coi": "docker-compose -f ops/docker-compose.coi.yml up",
+    "test:cdn": "open examples/cdn/index.html",
+    "clean": "rm -rf packages/*/dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "@rollup/plugin-wasm": "^6.2.2",
+    "rollup": "^4.9.6",
+    "rollup-plugin-terser": "^7.0.2",
+    "rollup-plugin-web-worker-loader": "^1.6.1",
+    "tslib": "^2.6.2",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "yarn": ">=4.0.0"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "name": "@chainsafe/webzjs-wallet",
+  "version": "0.1.0",
+  "description": "Zcash JavaScript wallet library with CDN support",
+  "main": "dist/index.cjs",
+  "module": "dist/index.esm.js",
+  "types": "types/index.d.ts",
+  "exports": {
+    ".": {
+      "require": "./dist/index.cjs",
+      "import": "./dist/index.esm.js",
+      "types": "./types/index.d.ts"
+    },
+    "./cdn": {
+      "import": "./dist/cdn.esm.js",
+      "script": "./dist/webzjs-wallet.iife.js"
+    }
+  },
+  "files": [
+    "dist",
+    "types"
+  ],
+  "scripts": {
+    "build": "rollup -c ../../rollup.config.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "zcash",
+    "wallet",
+    "webassembly",
+    "privacy",
+    "shielded",
+    "zero-knowledge"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChainSafe/WebZjs.git",
+    "directory": "packages/webzjs-wallet"
+  },
+  "dependencies": {},
+  "peerDependencies": {},
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

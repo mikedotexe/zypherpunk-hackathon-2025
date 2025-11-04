@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebZjs CDN Example - Zcash Wallet Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            padding: 30px;
+            color: white;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .status-banner {
+            padding: 15px 30px;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        .status-banner.warning {
+            background: #ffa726;
+            color: white;
+        }
+
+        .status-banner.success {
+            background: #66bb6a;
+            color: white;
+        }
+
+        .status-banner.error {
+            background: #ef5350;
+            color: white;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .info-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .info-card strong {
+            display: block;
+            color: #667eea;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-card span {
+            font-size: 1.3em;
+            font-weight: 600;
+        }
+
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .button:active {
+            transform: translateY(0);
+        }
+
+        .button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .log-console {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            max-height: 400px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+        }
+
+        .log-entry.info { color: #4fc3f7; }
+        .log-entry.success { color: #66bb6a; }
+        .log-entry.warning { color: #ffa726; }
+        .log-entry.error { color: #ef5350; }
+
+        .log-timestamp {
+            color: #888;
+            margin-right: 10px;
+        }
+
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>WebZjs CDN Demo</h1>
+            <p>Zcash JavaScript SDK - Browser Integration Test</p>
+        </div>
+
+        <div id="status-banner" class="status-banner warning">
+            Checking Cross-Origin Isolation status...
+        </div>
+
+        <div class="content">
+            <!-- Environment Info Section -->
+            <div class="section">
+                <h2>Environment Information</h2>
+                <div class="info-grid">
+                    <div class="info-card">
+                        <strong>COI Status</strong>
+                        <span id="coi-status">Checking...</span>
+                    </div>
+                    <div class="info-card">
+                        <strong>SharedArrayBuffer</strong>
+                        <span id="sab-status">Checking...</span>
+                    </div>
+                    <div class="info-card">
+                        <strong>CPU Threads</strong>
+                        <span id="threads-count">—</span>
+                    </div>
+                    <div class="info-card">
+                        <strong>Library Version</strong>
+                        <span id="lib-version">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wallet Demo Section -->
+            <div class="section">
+                <h2>Wallet Operations Demo</h2>
+                <button class="button" id="btn-init" onclick="initializeLibrary()">1. Initialize WASM</button>
+                <button class="button" id="btn-threadpool" onclick="initializeThreadPool()" disabled>2. Init Thread Pool</button>
+                <button class="button" id="btn-wallet" onclick="createWallet()" disabled>3. Create Wallet</button>
+                <button class="button" id="btn-keys" onclick="testKeys()" disabled>4. Test Key Management</button>
+            </div>
+
+            <!-- Keys Demo Section -->
+            <div class="section">
+                <h2>Key Management Demo</h2>
+                <button class="button" id="btn-mnemonic" onclick="generateMnemonic()" disabled>Generate Mnemonic</button>
+                <button class="button" id="btn-derive" onclick="deriveKeys()" disabled>Derive Keys</button>
+                <div id="mnemonic-display" style="margin-top: 15px; padding: 15px; background: white; border-radius: 8px; display: none;">
+                    <strong style="color: #667eea;">Generated Mnemonic:</strong>
+                    <p id="mnemonic-text" style="margin-top: 10px; font-family: monospace; word-break: break-all;"></p>
+                </div>
+            </div>
+
+            <!-- Console Log Section -->
+            <div class="section">
+                <h2>Console Log</h2>
+                <div class="log-console" id="log-console">
+                    <div class="log-entry info">
+                        <span class="log-timestamp">[00:00:00]</span>
+                        <span>WebZjs CDN demo initialized. Waiting for user interaction...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>
+                <strong>WebZjs</strong> - Zcash JavaScript SDK |
+                <a href="https://github.com/ChainSafe/WebZjs" target="_blank">GitHub</a> |
+                <a href="../../docs/guides/cdn.md">Documentation</a>
+            </p>
+            <p style="margin-top: 10px; font-size: 0.85em;">
+                This demo requires Cross-Origin Isolation (COOP/COEP headers) for multi-threaded performance.
+            </p>
+        </div>
+    </div>
+
+    <!-- Load WebZjs libraries from local build -->
+    <!-- In production, use CDN URLs like: https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-wallet/dist/webzjs-wallet.iife.js -->
+    <script src="../../packages/webzjs-wallet/dist/webzjs-wallet.iife.js"></script>
+    <script src="../../packages/webzjs-keys/dist/webzjs-keys.iife.js"></script>
+
+    <script>
+        // State management
+        let wallet = null;
+        const startTime = Date.now();
+
+        // Logging utility
+        function log(message, type = 'info') {
+            const console = document.getElementById('log-console');
+            const timestamp = new Date(Date.now() - startTime).toISOString().substr(11, 8);
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `<span class="log-timestamp">[${timestamp}]</span><span>${message}</span>`;
+            console.appendChild(entry);
+            console.scrollTop = console.scrollHeight;
+        }
+
+        // Check environment on load
+        function checkEnvironment() {
+            const banner = document.getElementById('status-banner');
+            const coiStatus = document.getElementById('coi-status');
+            const sabStatus = document.getElementById('sab-status');
+            const threadsCount = document.getElementById('threads-count');
+
+            // Check SharedArrayBuffer availability
+            const hasSAB = typeof SharedArrayBuffer !== 'undefined';
+            const isCOI = typeof crossOriginIsolated !== 'undefined' ? crossOriginIsolated : hasSAB;
+
+            sabStatus.textContent = hasSAB ? '✓ Available' : '✗ Not Available';
+            sabStatus.style.color = hasSAB ? '#66bb6a' : '#ef5350';
+
+            coiStatus.textContent = isCOI ? '✓ Enabled' : '✗ Disabled';
+            coiStatus.style.color = isCOI ? '#66bb6a' : '#ef5350';
+
+            threadsCount.textContent = navigator.hardwareConcurrency || 'Unknown';
+
+            if (isCOI) {
+                banner.textContent = '✓ Cross-Origin Isolation is enabled. Multi-threaded mode available!';
+                banner.className = 'status-banner success';
+                log('Cross-Origin Isolation is enabled. Multi-threaded performance available.', 'success');
+            } else {
+                banner.textContent = '⚠ Cross-Origin Isolation is disabled. Running in single-threaded mode (slower).';
+                banner.className = 'status-banner warning';
+                log('WARNING: Cross-Origin Isolation is disabled. Add COOP/COEP headers for better performance.', 'warning');
+            }
+
+            // Check if libraries are loaded
+            if (typeof WebZjsWallet === 'undefined' || typeof WebZjsKeys === 'undefined') {
+                log('ERROR: WebZjs libraries not loaded. Build the project first with: yarn build:cdn', 'error');
+                banner.textContent = '✗ Libraries not loaded. Run "yarn build:cdn" first.';
+                banner.className = 'status-banner error';
+            } else {
+                log('WebZjs libraries loaded successfully', 'success');
+                document.getElementById('lib-version').textContent = WebZjsWallet.getVersion();
+            }
+        }
+
+        // Initialize WASM
+        async function initializeLibrary() {
+            const btn = document.getElementById('btn-init');
+            btn.disabled = true;
+            log('Initializing WebAssembly modules...', 'info');
+
+            try {
+                await WebZjsWallet.initWasm();
+                await WebZjsKeys.initWasm();
+                log('✓ WebAssembly initialized successfully', 'success');
+                document.getElementById('btn-threadpool').disabled = false;
+            } catch (error) {
+                log(`✗ Initialization failed: ${error.message}`, 'error');
+                btn.disabled = false;
+            }
+        }
+
+        // Initialize thread pool
+        async function initializeThreadPool() {
+            const btn = document.getElementById('btn-threadpool');
+            btn.disabled = true;
+            const threads = navigator.hardwareConcurrency || 4;
+            log(`Initializing thread pool with ${threads} threads...`, 'info');
+
+            try {
+                await WebZjsWallet.initThreadPool(threads);
+                log(`✓ Thread pool initialized with ${threads} threads`, 'success');
+                document.getElementById('btn-wallet').disabled = false;
+                document.getElementById('btn-keys').disabled = false;
+                document.getElementById('btn-mnemonic').disabled = false;
+            } catch (error) {
+                log(`✗ Thread pool initialization failed: ${error.message}`, 'error');
+                btn.disabled = false;
+            }
+        }
+
+        // Create wallet
+        async function createWallet() {
+            const btn = document.getElementById('btn-wallet');
+            btn.disabled = true;
+            log('Creating Zcash wallet...', 'info');
+
+            try {
+                wallet = new WebZjsWallet.ZcashWallet({
+                    rpcEndpoint: 'https://zcash-mainnet.chainsafe.dev',
+                    network: 'mainnet',
+                    debug: true
+                });
+                await wallet.initialize();
+                log('✓ Wallet created successfully', 'success');
+                log(`Connected to: https://zcash-mainnet.chainsafe.dev`, 'info');
+            } catch (error) {
+                log(`✗ Wallet creation failed: ${error.message}`, 'error');
+                btn.disabled = false;
+            }
+        }
+
+        // Test key management
+        async function testKeys() {
+            log('Testing key management functionality...', 'info');
+
+            try {
+                // Test crypto availability
+                const cryptoAvailable = WebZjsKeys.isCryptoAvailable();
+                log(`Crypto API available: ${cryptoAvailable}`, cryptoAvailable ? 'success' : 'warning');
+
+                document.getElementById('btn-derive').disabled = false;
+            } catch (error) {
+                log(`✗ Key test failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Generate mnemonic
+        function generateMnemonic() {
+            log('Generating 24-word mnemonic phrase...', 'info');
+
+            try {
+                const mnemonic = WebZjsKeys.Mnemonic.generate(24);
+                log('✓ Mnemonic generated successfully', 'success');
+
+                document.getElementById('mnemonic-text').textContent = mnemonic;
+                document.getElementById('mnemonic-display').style.display = 'block';
+                document.getElementById('btn-derive').disabled = false;
+            } catch (error) {
+                log(`✗ Mnemonic generation failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Derive keys
+        function deriveKeys() {
+            log('Deriving Zcash keys from mnemonic...', 'info');
+
+            try {
+                const mnemonic = document.getElementById('mnemonic-text').textContent ||
+                                WebZjsKeys.Mnemonic.generate(24);
+
+                // Get master key
+                const masterKey = WebZjsKeys.Mnemonic.toMasterKey(mnemonic);
+                log('✓ Master key derived', 'success');
+
+                // Derive Zcash account key
+                const path = WebZjsKeys.KeyDerivation.getZcashPath(0);
+                log(`Deriving key at path: ${path}`, 'info');
+
+                const accountKey = WebZjsKeys.KeyDerivation.derive(masterKey, path);
+                log('✓ Account key derived', 'success');
+
+                // Get public key and address
+                const publicKey = accountKey.toPublicKey();
+                const address = publicKey.toAddress(WebZjsKeys.KeyType.Sapling);
+                log(`Sapling address: ${address}`, 'info');
+
+            } catch (error) {
+                log(`✗ Key derivation failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            checkEnvironment();
+        });
+    </script>
+</body>
+</html>
