@@ -2,26 +2,25 @@
   "name": "@chainsafe/webzjs-keys",
   "version": "0.1.0",
   "description": "Zcash key management library with CDN support",
-  "main": "dist/index.cjs",
-  "module": "dist/index.esm.js",
-  "types": "types/index.d.ts",
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
-      "require": "./dist/index.cjs",
-      "import": "./dist/index.esm.js",
-      "types": "./types/index.d.ts"
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/esm/index.js"
     },
-    "./cdn": {
-      "import": "./dist/cdn.esm.js",
-      "script": "./dist/webzjs-keys.iife.js"
-    }
+    "./dist/webzjs-keys.iife.global.js": "./dist/webzjs-keys.iife.global.js",
+    "./dist/webzjs-keys.min.iife.global.js": "./dist/webzjs-keys.min.iife.global.js"
   },
   "files": [
-    "dist",
-    "types"
+    "dist"
   ],
   "scripts": {
-    "build": "rollup -c ../../rollup.config.mjs",
+    "build": "tsup",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
@@ -38,8 +37,6 @@
     "url": "https://github.com/ChainSafe/WebZjs.git",
     "directory": "packages/webzjs-keys"
   },
-  "dependencies": {},
-  "peerDependencies": {},
   "devDependencies": {
     "typescript": "^5.3.3"
   }

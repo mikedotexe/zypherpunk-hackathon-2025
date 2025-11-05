@@ -8,23 +8,26 @@
   ],
   "packageManager": "yarn@4.0.0",
   "scripts": {
-    "build": "rollup -c",
-    "build:cdn": "rollup -c --environment BUILD:cdn",
-    "build:all": "rollup -c --environment BUILD:all",
+    "build": "yarn workspaces foreach -A run build",
+    "build:all": "yarn build",
     "serve:coi": "docker-compose -f ops/docker-compose.coi.yml up",
     "test:cdn": "open examples/cdn/index.html",
+    "test:smoke": "playwright test",
     "clean": "rm -rf packages/*/dist",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "yarn workspaces foreach -A run typecheck",
+    "sri": "node scripts/compute-sri.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.40.1",
     "@rollup/plugin-commonjs": "^25.0.7",
     "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
     "@rollup/plugin-wasm": "^6.2.2",
     "rollup": "^4.9.6",
-    "rollup-plugin-terser": "^7.0.2",
     "rollup-plugin-web-worker-loader": "^1.6.1",
     "tslib": "^2.6.2",
+    "tsup": "^8.0.1",
     "typescript": "^5.3.3"
   },
   "engines": {

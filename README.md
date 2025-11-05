@@ -15,8 +15,8 @@ This repository provides **CJS and IIFE build outputs** for [ChainSafe WebZjs](h
     <title>My Zcash App</title>
 </head>
 <body>
-    <script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-wallet/dist/webzjs-wallet.iife.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-keys/dist/webzjs-keys.iife.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-wallet/dist/webzjs-wallet.iife.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-keys/dist/webzjs-keys.iife.global.js"></script>
 
     <script>
         (async () => {
@@ -87,7 +87,7 @@ npm install webpack babel-loader wasm-loader worker-loader
 ### After (CDN)
 ```html
 <!-- One line, just works -->
-<script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-wallet/dist/webzjs-wallet.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-wallet/dist/webzjs-wallet.iife.global.js"></script>
 ```
 
 ## Use Cases
@@ -111,14 +111,16 @@ npm install webpack babel-loader wasm-loader worker-loader
 For browsers via `<script>` tag:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-wallet/dist/webzjs-wallet.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@chainsafe/webzjs-wallet/dist/webzjs-wallet.iife.global.js"></script>
 <script>
   // Available as global: WebZjsWallet
   console.log(WebZjsWallet.getVersion());
 </script>
 ```
 
-**File:** `dist/*.iife.js` (and `.iife.min.js` for production)
+**Files:**
+- `dist/webzjs-wallet.iife.global.js` (development, with source maps)
+- `dist/webzjs-wallet.min.iife.global.js` (production, minified)
 
 ### CJS (CommonJS)
 
@@ -128,7 +130,7 @@ For Node.js or legacy bundlers:
 const { ZcashWallet } = require('@chainsafe/webzjs-wallet');
 ```
 
-**File:** `dist/*.cjs`
+**Files:** `dist/cjs/*.js` (unbundled for tree-shaking)
 
 ### ESM (ES Modules)
 
@@ -138,7 +140,7 @@ For modern bundlers (Vite, Rollup, Webpack 5+):
 import { ZcashWallet } from '@chainsafe/webzjs-wallet';
 ```
 
-**File:** `dist/*.esm.js`
+**Files:** `dist/esm/*.mjs` (unbundled for tree-shaking)
 
 ## Performance
 
@@ -171,18 +173,23 @@ See [Cross-Origin Isolation Guide](docs/guides/cross-origin-isolation.md) for pl
 │   ├── webzjs-wallet/       # Main wallet library
 │   │   ├── src/
 │   │   │   ├── index.ts     # ESM entry point
-│   │   │   └── cdn-entry.ts # CJS/IIFE entry point
+│   │   │   ├── cdn-entry.ts # IIFE entry point
+│   │   │   └── safe-init.ts # Idempotent initialization wrapper
 │   │   ├── dist/
-│   │   │   ├── index.esm.js
-│   │   │   ├── index.cjs
-│   │   │   ├── webzjs-wallet.iife.js
-│   │   │   └── webzjs-wallet.iife.min.js
-│   │   └── types/           # TypeScript definitions
+│   │   │   ├── esm/         # ES Modules (unbundled)
+│   │   │   │   ├── *.mjs
+│   │   │   │   └── index.d.mts
+│   │   │   ├── cjs/         # CommonJS (unbundled)
+│   │   │   │   ├── *.js
+│   │   │   │   └── index.d.ts
+│   │   │   ├── webzjs-wallet.iife.global.js
+│   │   │   └── webzjs-wallet.min.iife.global.js
+│   │   └── tsup.config.ts   # Build configuration
 │   │
 │   └── webzjs-keys/         # Key management library
 │       ├── src/
-│       ├── dist/
-│       └── types/
+│       ├── dist/            # Same structure as wallet
+│       └── tsup.config.ts
 │
 ├── examples/
 │   └── cdn/
@@ -197,8 +204,14 @@ See [Cross-Origin Isolation Guide](docs/guides/cross-origin-isolation.md) for pl
 │       ├── cdn.md           # CDN usage guide
 │       └── cross-origin-isolation.md
 │
-├── rollup.config.mjs        # Build configuration
-├── package.json
+├── scripts/
+│   └── compute-sri.mjs      # SRI hash computation for CDN
+│
+├── tests/
+│   └── cdn-smoke.spec.ts    # Playwright E2E tests
+│
+├── package.json             # Root workspace config
+├── playwright.config.ts     # Playwright configuration
 └── justfile                 # Build tasks
 ```
 
@@ -218,27 +231,30 @@ yarn install
 ### Build Commands
 
 ```bash
-# Build all formats (ESM + CJS + IIFE)
-yarn build:all
-
-# Build CDN formats only (CJS + IIFE)
-yarn build:cdn
-
-# Build ESM only
+# Build all packages (ESM + CJS + IIFE)
 yarn build
+
+# Build a specific package
+yarn workspace @chainsafe/webzjs-wallet build
+
+# Type check
+yarn typecheck
+
+# Compute SRI hashes for CDN
+yarn sri
 
 # Clean build artifacts
 yarn clean
+
+# Run Playwright tests
+yarn test:smoke
 ```
 
 Or using `just`:
 
 ```bash
-# Build all
-just build-all
-
-# Build CDN
-just build-cdn
+# Build all packages
+just build
 
 # Serve with COI headers
 just serve
@@ -263,7 +279,7 @@ Open: http://localhost:8080/examples/cdn/index.html
 
 1. Build the project:
    ```bash
-   yarn build:cdn
+   yarn build
    ```
 
 2. Serve with a web server that adds COI headers (see [ops/nginx.conf](ops/nginx.conf))
@@ -274,55 +290,46 @@ Open: http://localhost:8080/examples/cdn/index.html
 
 ### Technology Stack
 
-- **wasm-pack** - Compile Rust to WebAssembly
-- **Rollup** - Bundle JavaScript/TypeScript with plugins
+- **tsup** - Fast bundler powered by esbuild
+- **esbuild** - Lightning-fast JavaScript/TypeScript compiler
 - **TypeScript** - Type-safe source code
 
-### Rollup Plugins
+### Build Features
 
-- `@rollup/plugin-wasm` - Inline .wasm files as base64
-- `rollup-plugin-web-worker-loader` - Inline workers as Blob URLs
-- `@rollup/plugin-typescript` - Compile TypeScript
-- `@rollup/plugin-node-resolve` - Resolve node_modules
-- `@rollup/plugin-commonjs` - Convert CJS to ESM
-- `rollup-plugin-terser` - Minify for production
+- **Unified toolchain** - Single config for all formats
+- **Built-in DTS generation** - Type definitions via esbuild
+- **Tree-shaking friendly** - Unbundled ESM/CJS for optimal downstream bundling
+- **Fast builds** - Sub-2-second full builds
+- **Source maps** - All formats include source maps
 
 ### Build Pipeline
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ Rust Source Code                                            │
+│ TypeScript Source Code                                      │
+│ • index.ts (ESM entry)                                      │
+│ • cdn-entry.ts (IIFE entry)                                 │
+│ • safe-init.ts (idempotent initialization)                  │
 └─────────────────┬───────────────────────────────────────────┘
                   │
                   v
 ┌─────────────────────────────────────────────────────────────┐
-│ wasm-pack --target web                                      │
-│ (Compiles to WebAssembly)                                   │
+│ tsup Build (per package)                                    │
+│ • Compile TypeScript                                        │
+│ • Generate type definitions                                 │
+│ • Create 3 output formats                                   │
 └─────────────────┬───────────────────────────────────────────┘
                   │
-                  v
-┌─────────────────────────────────────────────────────────────┐
-│ TypeScript/JavaScript Wrappers                              │
-│ (cdn-entry.ts with public APIs)                             │
-└─────────────────┬───────────────────────────────────────────┘
-                  │
-                  v
-┌─────────────────────────────────────────────────────────────┐
-│ Rollup with Plugins                                         │
-│ • Inline .wasm (base64)                                     │
-│ • Inline workers (Blob URLs)                                │
-│ • Bundle dependencies                                       │
-│ • Minify (optional)                                         │
-└─────────────────┬───────────────────────────────────────────┘
-                  │
-                  v
-┌─────────────────────────────────────────────────────────────┐
-│ Output Formats                                              │
-│ • ESM (index.esm.js)                                        │
-│ • CJS (index.cjs)                                           │
-│ • IIFE (*.iife.js, *.iife.min.js)                          │
-└─────────────────────────────────────────────────────────────┘
+                  ├──────────────────┬──────────────────┐
+                  v                  v                  v
+       ┌──────────────────┐ ┌──────────────┐ ┌──────────────────┐
+       │ ESM (unbundled)  │ │ CJS (unbund) │ │ IIFE (bundled)   │
+       │ dist/esm/*.mjs   │ │ dist/cjs/*.js│ │ dist/*.iife.*.js │
+       │ + index.d.mts    │ │ + index.d.ts │ │ (minified too)   │
+       └──────────────────┘ └──────────────┘ └──────────────────┘
 ```
+
+**Build time:** ~1.8 seconds (all formats, all packages)
 
 ## Contributing to Upstream
 

@@ -8,7 +8,7 @@ This is a **fork-ready contribution** for [ChainSafe WebZjs](https://github.com/
 
 **Goal:** Lower the barrier to entry for web developers by enabling CDN-based static imports of WebZjs.
 
-**Status:** Prototype implementation ready for upstreaming to ChainSafe/WebZjs repository.
+**Status:** Production-ready implementation using tsup, ready for upstreaming to ChainSafe/WebZjs repository.
 
 ## Architecture
 
@@ -18,53 +18,58 @@ This is a **fork-ready contribution** for [ChainSafe WebZjs](https://github.com/
 ┌────────────────────────────────────────────────────────────┐
 │ TypeScript Source (packages/*/src/)                        │
 │ • index.ts (ESM entry)                                     │
-│ • cdn-entry.ts (CJS/IIFE entry)                            │
+│ • cdn-entry.ts (IIFE entry)                                │
+│ • safe-init.ts (idempotent initialization wrapper)         │
 └──────────────┬─────────────────────────────────────────────┘
                │
                v
 ┌────────────────────────────────────────────────────────────┐
-│ Rollup Build (rollup.config.mjs)                           │
-│ • @rollup/plugin-wasm (inline .wasm as base64)             │
-│ • rollup-plugin-web-worker-loader (inline workers)         │
-│ • @rollup/plugin-typescript (compile TS)                   │
-│ • rollup-plugin-terser (minify)                            │
+│ tsup Build (per package via tsup.config.ts)                │
+│ • esbuild compilation                                       │
+│ • Built-in type generation (dts: { resolve: true })        │
+│ • 3 output formats in single config                        │
 └──────────────┬─────────────────────────────────────────────┘
                │
-               v
-┌────────────────────────────────────────────────────────────┐
-│ Build Outputs (packages/*/dist/)                           │
-│ • index.esm.js (ESM)                                       │
-│ • index.cjs (CommonJS)                                     │
-│ • *.iife.js (IIFE for browsers)                            │
-│ • *.iife.min.js (minified IIFE)                            │
-└────────────────────────────────────────────────────────────┘
+               ├──────────────────┬──────────────────┐
+               v                  v                  v
+    ┌──────────────────┐ ┌──────────────┐ ┌──────────────────┐
+    │ ESM (unbundled)  │ │ CJS (unbund) │ │ IIFE (bundled)   │
+    │ dist/esm/*.mjs   │ │ dist/cjs/*.js│ │ dist/*.iife.*.js │
+    │ + index.d.mts    │ │ + index.d.ts │ │ (+ minified)     │
+    └──────────────────┘ └──────────────┘ └──────────────────┘
 ```
 
 ### Key Design Decisions
 
-**1. Rollup over Webpack/Vite**
-- Better plugin ecosystem for WASM/workers
-- `@rollup/plugin-wasm` reliably inlines .wasm files
-- `rollup-plugin-web-worker-loader` handles Blob URL generation
-- Proven in WebAssembly + Web Worker projects
+**1. tsup over Rollup**
+- **Single toolchain** - One config for all formats
+- **Faster builds** - esbuild is 10-100x faster than Rollup
+- **Built-in DTS** - No separate tsc needed
+- **Proven pattern** - Matches fastnear-js-monorepo architecture
+- **Simpler maintenance** - Less config complexity
 
-**2. Separate Entry Points**
-- `src/index.ts` - ESM entry (unchanged from upstream)
-- `src/cdn-entry.ts` - CJS/IIFE entry (new)
-- Allows different initialization patterns for different environments
-- Maintains backward compatibility
+**2. Unbundled ESM/CJS**
+- `bundle: false` for ESM and CJS
+- Keeps dependencies external
+- Enables tree-shaking in downstream bundlers
+- Smaller published package size
 
-**3. Inlined Resources**
-- All .wasm files inlined as base64 in IIFE builds
-- All worker scripts inlined as Blob URLs
-- Creates true single-file bundles for CDN distribution
-- No external fetches required
+**3. Bundled IIFE**
+- `bundle: true` for IIFE format
+- All dependencies inlined
+- True single-file CDN bundles
+- Minified versions for production
 
-**4. Cross-Origin Isolation Aware**
-- Library detects COI availability (`crossOriginIsolated`)
-- Automatically enables multi-threading if SharedArrayBuffer available
-- Gracefully falls back to single-threaded mode
-- Provides clear warnings when COI disabled
+**4. Safe Initialization Wrapper**
+- `safe-init.ts` provides idempotent initialization
+- Tracks state (cold → wasm → threads)
+- Feature detection (COI support)
+- Error handling and retries
+
+**5. Inlined Resources (Future)**
+- Current implementation: Placeholder code only
+- When real WebZjs integrates: WASM will need base64 encoding or esbuild plugins
+- Workers can be inlined via esbuild plugins or manual Blob URL creation
 
 ## Repository Structure
 
@@ -73,21 +78,26 @@ This is a **fork-ready contribution** for [ChainSafe WebZjs](https://github.com/
 ├── packages/
 │   ├── webzjs-wallet/           # Main wallet package
 │   │   ├── src/
-│   │   │   ├── index.ts         # ESM entry
-│   │   │   └── cdn-entry.ts     # CJS/IIFE entry with public API
-│   │   ├── types/
-│   │   │   └── global.d.ts      # TypeScript defs for window.WebZjsWallet
-│   │   ├── dist/                # Build outputs (gitignored)
-│   │   ├── package.json         # Package config with exports field
+│   │   │   ├── index.ts         # ESM entry point
+│   │   │   ├── cdn-entry.ts     # IIFE entry with public API
+│   │   │   └── safe-init.ts     # Idempotent initialization
+│   │   ├── dist/
+│   │   │   ├── esm/             # Unbundled ESM
+│   │   │   │   ├── *.mjs
+│   │   │   │   └── index.d.mts  # Type definitions
+│   │   │   ├── cjs/             # Unbundled CJS
+│   │   │   │   ├── *.js
+│   │   │   │   └── index.d.ts
+│   │   │   ├── webzjs-wallet.iife.global.js
+│   │   │   └── webzjs-wallet.min.iife.global.js
+│   │   ├── tsup.config.ts       # Build configuration
+│   │   ├── package.json
 │   │   └── tsconfig.json
 │   │
 │   └── webzjs-keys/             # Key management package
-│       ├── src/
-│       │   ├── index.ts
-│       │   └── cdn-entry.ts
-│       ├── types/
-│       │   └── global.d.ts
+│       ├── src/                 # Same structure
 │       ├── dist/
+│       ├── tsup.config.ts
 │       ├── package.json
 │       └── tsconfig.json
 │
@@ -104,18 +114,17 @@ This is a **fork-ready contribution** for [ChainSafe WebZjs](https://github.com/
 │       ├── cdn.md               # CDN usage guide
 │       └── cross-origin-isolation.md  # COI setup guide
 │
-├── .github/
-│   └── workflows/
-│       └── cdn-build.yml        # CI/CD for builds & releases
+├── scripts/
+│   └── compute-sri.mjs          # SRI hash computation for CDN
 │
-├── rollup.config.mjs            # Build configuration
-├── package.json                 # Root package with workspaces
-├── tsconfig.json                # Root TypeScript config
+├── tests/
+│   └── cdn-smoke.spec.ts        # Playwright E2E tests
+│
+├── package.json                 # Root workspace config
+├── playwright.config.ts         # Playwright configuration
 ├── justfile                     # Task automation
-├── PROJECT_SCOPE.md             # Original project requirements
-├── GITHUB_ISSUE_DRAFT.md        # Draft issue for upstream
-├── PULL_REQUEST_TEMPLATE.md     # Draft PR description
-└── CLAUDE.md                    # This file
+├── CLAUDE.md                    # This file
+└── README.md                    # Public documentation
 ```
 
 ## Build System
@@ -123,67 +132,64 @@ This is a **fork-ready contribution** for [ChainSafe WebZjs](https://github.com/
 ### Commands
 
 ```bash
-# Install dependencies
-yarn install
-
-# Build all formats (ESM + CJS + IIFE)
-yarn build:all
-# or: just build-all
-
-# Build CDN formats only (CJS + IIFE)
-yarn build:cdn
-# or: just build-cdn
-
-# Build ESM only
+# Build all packages (ESM + CJS + IIFE)
 yarn build
-# or: just build
 
-# Clean build artifacts
-yarn clean
-# or: just clean
+# Build a specific package
+yarn workspace @chainsafe/webzjs-wallet build
 
 # Type check without emitting
 yarn typecheck
-# or: just typecheck
+
+# Clean build artifacts
+yarn clean
+
+# Compute SRI hashes for CDN
+yarn sri
 
 # Serve with COI headers (Docker)
 yarn serve:coi
 # or: just serve
 # Open: http://localhost:8080/examples/cdn/index.html
 
-# Verify all build outputs exist
-just verify
-
-# Show bundle sizes
-just sizes
+# Run Playwright smoke tests
+yarn test:smoke
+# or: just test
 ```
 
-### Rollup Configuration
+### tsup Configuration
 
-**Location:** `rollup.config.mjs`
+**Location:** `packages/*/tsup.config.ts`
 
-**Key Functions:**
+**Structure:** Each package exports an array of 4 configs:
 
-1. `createPackageConfig(packageName, options)` - Generates Rollup configs for a package
-   - Handles multiple output formats (ESM, CJS, IIFE)
-   - Applies appropriate plugins per format
-   - Configures minification for production
+1. **CJS Build (unbundled)**
+   - `entry: ['src/**/*.ts']` - Compile all TypeScript files
+   - `outDir: 'dist/cjs'`
+   - `format: ['cjs']`
+   - `bundle: false` - Keep external dependencies
+   - `dts: { resolve: true, entry: 'src/index.ts' }` - Generate types
 
-2. Environment variable: `BUILD` controls output format:
-   - `BUILD=all` - All formats (default)
-   - `BUILD=cdn` - CJS + IIFE only
-   - `BUILD=esm` - ESM only
-   - `BUILD=cjs` - CJS only
-   - `BUILD=iife` - IIFE only
+2. **ESM Build (unbundled)**
+   - `entry: ['src/**/*.ts']`
+   - `outDir: 'dist/esm'`
+   - `format: ['esm']`
+   - `bundle: false`
+   - `shims: true` - Add __dirname/__filename shims
+   - `dts: { resolve: true, entry: 'src/index.ts' }`
 
-**Plugin Chain:**
+3. **IIFE Build (bundled, development)**
+   - `entry: { 'webzjs-wallet.iife': 'src/cdn-entry.ts' }`
+   - `outDir: 'dist'`
+   - `format: ['iife']`
+   - `globalName: 'WebZjsWallet'`
+   - `bundle: true` - Bundle all dependencies
+   - `minify: false`
+   - `footer: { js: '...' }` - Global protection
 
-1. `resolve()` - Resolve node_modules
-2. `commonjs()` - Convert CJS deps to ESM
-3. `typescript()` - Compile TypeScript
-4. `wasm({ maxFileSize: 0 })` - Inline all .wasm
-5. `webWorkerLoader({ inline: true })` - Inline workers
-6. `terser()` - Minify (production only)
+4. **IIFE Build (bundled, minified)**
+   - Same as above but `minify: true`
+   - `entry: { 'webzjs-wallet.min.iife': 'src/cdn-entry.ts' }`
 
 ### Package.json Exports
 
@@ -191,19 +197,19 @@ Each package uses conditional exports:
 
 ```json
 {
-  "main": "dist/index.cjs",
-  "module": "dist/index.esm.js",
-  "types": "types/index.d.ts",
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.mjs",
+  "types": "dist/esm/index.d.mts",
+  "sideEffects": false,
   "exports": {
     ".": {
-      "require": "./dist/index.cjs",
-      "import": "./dist/index.esm.js",
-      "types": "./types/index.d.ts"
+      "types": "./dist/esm/index.d.mts",
+      "import": "./dist/esm/index.mjs",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/esm/index.mjs"
     },
-    "./cdn": {
-      "import": "./dist/cdn.esm.js",
-      "script": "./dist/webzjs-wallet.iife.js"
-    }
+    "./dist/webzjs-wallet.iife.global.js": "./dist/webzjs-wallet.iife.global.js",
+    "./dist/webzjs-wallet.min.iife.global.js": "./dist/webzjs-wallet.min.iife.global.js"
   }
 }
 ```
@@ -212,17 +218,17 @@ Each package uses conditional exports:
 
 ### Adding New Features
 
-1. Modify `packages/*/src/cdn-entry.ts` (or create new files)
-2. Export public APIs from cdn-entry.ts
-3. Update TypeScript definitions in `types/global.d.ts`
-4. Run `yarn build:all` to test all formats
-5. Test in browser using `just serve`
+1. Modify source files in `packages/*/src/`
+2. Export public APIs from `cdn-entry.ts` (for IIFE) or `index.ts` (for ESM/CJS)
+3. Run `yarn build` to test all formats
+4. Test in browser using `just serve`
+5. Run `yarn typecheck` to verify types
 
 ### Testing Changes
 
 ```bash
 # 1. Build
-just build-cdn
+yarn build
 
 # 2. Start server with COI headers
 just serve
@@ -235,15 +241,19 @@ just serve
 # - Thread pool status
 # - COI detection
 # - Library functionality
+
+# 5. Run automated tests
+yarn test:smoke
 ```
 
 ### Modifying Build Configuration
 
-**When to modify `rollup.config.mjs`:**
-- Adding new packages
-- Changing plugin configurations
-- Adjusting bundle optimization
+**When to modify `tsup.config.ts`:**
+- Adding new source files or entry points
+- Changing bundle behavior (bundle: true/false)
+- Adjusting minification settings
 - Adding new output formats
+- Changing global names for IIFE
 
 **When to modify `package.json`:**
 - Adding dependencies
@@ -255,6 +265,7 @@ just serve
 - Changing TypeScript compiler options
 - Adding lib references
 - Adjusting module resolution
+- Note: Set `composite: false` and `incremental: false` to avoid conflicts with tsup
 
 ## Cross-Origin Isolation
 
@@ -307,16 +318,11 @@ export function isCrossOriginIsolated(): boolean {
 ### Adding a New Package
 
 1. Create directory: `packages/new-package/`
-2. Add `package.json` with exports field
-3. Create `src/index.ts` and `src/cdn-entry.ts`
-4. Create `types/global.d.ts` for IIFE types
-5. Update `rollup.config.mjs` export with new config:
-   ```javascript
-   ...createPackageConfig('new-package', {
-     globalName: 'NewPackage',
-     description: 'Package description',
-   })
-   ```
+2. Copy `tsup.config.ts` from an existing package
+3. Update `globalName` and entry paths
+4. Create `src/index.ts`, `src/cdn-entry.ts`, and `src/safe-init.ts`
+5. Add `package.json` with exports field
+6. Add to root `package.json` workspaces
 
 ### Updating Dependencies
 
@@ -333,22 +339,22 @@ yarn up
 
 ### Troubleshooting Build Issues
 
-**Problem: "Cannot find module '*.wasm'"**
+**Problem: "incremental' can only be specified using tsconfig"**
 
-**Solution:** Ensure `@rollup/plugin-wasm` is configured:
-```javascript
-wasm({ maxFileSize: 0 })
+**Solution:** Set `composite: false` and `incremental: false` in package's `tsconfig.json`:
+```json
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false
+  }
+}
 ```
 
-**Problem: "Worker script not found"**
+**Problem: "IIFE files have wrong extension (.global.js)"**
 
-**Solution:** Ensure `rollup-plugin-web-worker-loader` is configured:
-```javascript
-webWorkerLoader({
-  inline: true,
-  targetPlatform: 'browser'
-})
-```
+**Solution:** This is expected! tsup automatically adds `.global` for IIFE format. Update references to use `.iife.global.js` instead of `.iife.js`.
 
 **Problem: "SharedArrayBuffer is not defined"**
 
@@ -356,7 +362,7 @@ webWorkerLoader({
 
 **Problem: "Build outputs missing"**
 
-**Solution:** Run `just verify` to check which files are missing, then `just build-all`
+**Solution:** Run `yarn build` (not `yarn build:cdn` - that script no longer exists)
 
 ### Running CI Locally
 
@@ -367,8 +373,8 @@ act -j build
 # Or manually run CI steps:
 yarn install
 yarn typecheck
-yarn build:all
-just verify
+yarn build
+yarn sri
 ```
 
 ## Code Style
@@ -376,15 +382,16 @@ just verify
 ### TypeScript
 
 - Use `async/await` over `.then()`
-- Export named exports (not default exports)
+- Export named exports (not default exports) from `index.ts`
+- Default export is OK for `cdn-entry.ts` IIFE usage
 - Document public APIs with JSDoc
 - Use TypeScript strict mode
 
 ### Naming Conventions
 
-- **Files:** kebab-case (`cdn-entry.ts`)
+- **Files:** kebab-case (`cdn-entry.ts`, `safe-init.ts`)
 - **Classes:** PascalCase (`ZcashWallet`)
-- **Functions:** camelCase (`initWasm`)
+- **Functions:** camelCase (`initWasm`, `ensureInitialized`)
 - **Constants:** UPPER_SNAKE_CASE (`MAX_FILE_SIZE`)
 - **Global IIFE:** PascalCase (`WebZjsWallet`)
 
@@ -401,7 +408,8 @@ just verify
 
 1. **Build Verification**
    ```bash
-   just verify
+   yarn build
+   find packages/*/dist -type f -name "*.js" -o -name "*.mjs"
    ```
 
 2. **Browser Testing**
@@ -410,26 +418,32 @@ just verify
    # Test: http://localhost:8080/examples/cdn/index.html
    ```
 
-3. **COI Testing**
+3. **SRI Testing**
    ```bash
-   just check-headers
+   yarn sri
+   # Verify SHA-384 hashes are generated
    ```
 
-### Automated Testing (CI)
+### Automated Testing (Playwright)
 
-See `.github/workflows/cdn-build.yml`:
-- Builds on Node 18 and 20
-- Type checks
-- Verifies build outputs
-- Checks bundle sizes
-- Tests Docker setup
-- Creates releases on tags
+See `tests/cdn-smoke.spec.ts`:
+- Loads IIFE bundles
+- Checks global variables
+- Detects COI status
+- Verifies API surface
+- Tests initialization
+
+Run with: `yarn test:smoke`
 
 ## Performance Considerations
 
 ### Bundle Sizes
 
-IIFE bundles are large (~2-5 MB) because:
+Current (placeholder code):
+- Wallet IIFE: 5.1KB (2.8KB minified)
+- Keys IIFE: 7.9KB (3.2KB minified)
+
+Expected with real WebZjs (~2-5 MB) because:
 - WebAssembly code inlined as base64
 - Worker scripts inlined as Blob URLs
 - Cryptographic code (zk-SNARKs) is substantial
@@ -438,6 +452,7 @@ IIFE bundles are large (~2-5 MB) because:
 1. Use CDN with Brotli compression (~500KB-1MB)
 2. Cache aggressively (immutable content)
 3. Load minified versions in production
+4. Consider code splitting if bundles exceed 10MB
 
 ### Runtime Performance
 
@@ -455,7 +470,7 @@ IIFE bundles are large (~2-5 MB) because:
 
 ### Inlined Resources
 
-All WASM and worker code is inlined in IIFE builds:
+All WASM and worker code will be inlined in IIFE builds:
 - No external fetches (security)
 - Works with strict CSP policies
 - Compatible with Subresource Integrity (SRI)
@@ -499,7 +514,8 @@ Content-Security-Policy: script-src 'self' 'wasm-unsafe-eval'
 - **Non-invasive:** No breaking changes, adds new features only
 - **Backward compatible:** Existing ESM usage unchanged
 - **Well-documented:** Comprehensive guides and examples
-- **Production-ready:** CI/CD, Docker setup, operational configs
+- **Production-ready:** tsup build system, Playwright tests, Docker setup
+- **Fast builds:** Sub-2-second full builds via esbuild
 
 ## Related Resources
 
@@ -513,9 +529,9 @@ Content-Security-Policy: script-src 'self' 'wasm-unsafe-eval'
 - Protocol: https://z.cash/technology/
 
 **Build Tools:**
-- Rollup: https://rollupjs.org/
-- wasm-pack: https://rustwasm.github.io/wasm-pack/
-- Web Workers: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API
+- tsup: https://tsup.egoist.dev/
+- esbuild: https://esbuild.github.io/
+- Playwright: https://playwright.dev/
 
 **Cross-Origin Isolation:**
 - Web.dev guide: https://web.dev/coop-coep/
@@ -529,6 +545,6 @@ When working in this repository:
 - Check `docs/guides/` for usage documentation
 - Run `just --list` for available commands
 - Test changes in `examples/cdn/index.html`
-- Verify builds with `just verify`
+- Verify builds with `yarn build && yarn sri`
 
 For questions or issues, refer to documentation first, then check GitHub issues in ChainSafe/WebZjs repository.

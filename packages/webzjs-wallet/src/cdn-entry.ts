@@ -131,7 +131,7 @@ export class ZcashWallet {
       throw new Error('Wallet not initialized. Call initialize() first.');
     }
 
-    console.log('[WebZjs Wallet] Creating wallet from seed phrase...');
+    console.log(`[WebZjs Wallet] Creating wallet from seed phrase (${seedPhrase.length} chars)...`);
     // TODO: Implement seed-based wallet creation
   }
 

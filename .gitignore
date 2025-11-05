@@ -56,6 +56,17 @@ temp/
 *.tgz
 *.tar.gz
 
+# Archives directory
+archives/
+*.zip
+
+# Rollup cache (legacy)
+.rollup.cache/
+
+# Playwright
+test-results/
+playwright-report/
+
 # Docker
 .docker/
 

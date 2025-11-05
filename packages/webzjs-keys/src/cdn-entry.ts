@@ -162,7 +162,7 @@ export class Mnemonic {
     if (!Mnemonic.validate(phrase)) {
       throw new Error('Invalid mnemonic phrase');
     }
-    console.log('[WebZjs Keys] Converting mnemonic to seed...');
+    console.log(`[WebZjs Keys] Converting mnemonic to seed (passphrase: ${passphrase ? 'yes' : 'no'})...`);
     // TODO: Implement BIP39 seed derivation
     return new Uint8Array(64);
   }
