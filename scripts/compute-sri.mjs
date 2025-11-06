@@ -9,8 +9,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const files = [
-  'packages/webzjs-wallet/dist/webzjs-wallet.global.js',
-  'packages/webzjs-keys/dist/webzjs-keys.global.js',
+  'packages/webzjs-wallet/dist/webzjs-wallet.iife.js',
+  'packages/webzjs-keys/dist/webzjs-keys.iife.js',
 ];
 
 console.log('Computing SRI hashes for CDN builds...\n');

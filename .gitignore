@@ -59,6 +59,7 @@ temp/
 # Archives directory
 archives/
 *.zip
+zypherpunk-manifest.txt
 
 # Rollup cache (legacy)
 .rollup.cache/
